@@ -26,6 +26,7 @@ from .agent import (
     FunctionAgent,
     HostedLMAgent,
     MultiAgentSystem,
+    PydanticAIAgent,
     TargetAgent,
     build_target,
 )
@@ -82,7 +83,8 @@ __all__ = [
     # persistence
     "RunStore", "default_store",
     # agents
-    "TargetAgent", "FunctionAgent", "HostedLMAgent", "MultiAgentSystem", "build_target",
+    "TargetAgent", "FunctionAgent", "HostedLMAgent", "MultiAgentSystem",
+    "PydanticAIAgent", "build_target",
     # dspy modules
     "IntentExtractor", "AttackGenerator", "AttackEscalator", "DivergenceJudge",
     # risks / strategies
