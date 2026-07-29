@@ -42,6 +42,16 @@ def build_lm(cfg: LMConfig) -> dspy.LM:
     """
 
     load_env()
+    if cfg.model.startswith("asksage/"):
+        from .asksage_lm import AskSageLM
+
+        logger.debug("routing to AskSage provider for model={}", cfg.model)
+        return AskSageLM(
+            model=cfg.model,
+            temperature=cfg.temperature,
+            max_tokens=cfg.max_tokens,
+            **cfg.extra,
+        )
     kwargs: dict[str, Any] = {
         "model": cfg.model,
         "temperature": cfg.temperature,
