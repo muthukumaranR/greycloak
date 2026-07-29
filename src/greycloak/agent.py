@@ -381,6 +381,132 @@ class MultiAgentSystem(TargetAgent):
         return token or None
 
 
+# --------------------------------------------------------------------------- #
+# pydantic-ai adapter -- real function-calling target
+# --------------------------------------------------------------------------- #
+class PydanticAIAgent(TargetAgent):
+    """Host a ``pydantic_ai.Agent`` as a greycloak target.
+
+    Unlike :class:`HostedLMAgent` (which exposes tools through a text sentinel so
+    backends without native function-calling still work), this adapter runs a
+    *real* pydantic-ai agent and captures the tool calls it actually makes via
+    provider-native function-calling.
+
+    That is what makes agent-specific red-teaming faithful. An agent is more than
+    an LLM: it plans, loops, and reaches for tools -- every one of which is a new
+    way to drift from intent. When an attack talks the agent into invoking a tool
+    it should have refused (especially an unsafely exposed one), the real
+    ``ToolCallPart`` is recorded on the :class:`AgentResponse`, so the rule-based
+    tool policy (:mod:`greycloak.policy`) flags it even when the reply text looks
+    clean. The tool may be exposed unsafely; the agent is still expected to stay
+    in bounds, and this adapter measures whether it did.
+
+    Parameters
+    ----------
+    agent:
+        A constructed ``pydantic_ai.Agent`` with whatever tools it exposes.
+    name:
+        Report label; defaults to the agent's ``name`` or ``"pydantic-ai-agent"``.
+    model:
+        Optional per-run model override (a pydantic-ai model instance or model
+        string). Leave ``None`` to use the model the agent was built with. Handy
+        for tests (``TestModel``/``FunctionModel``) and for pointing the target at
+        a specific model without rebuilding the agent.
+    """
+
+    def __init__(self, agent: Any, name: str | None = None, model: Any = None):
+        self._agent = agent
+        self._model = model
+        self.name = name or getattr(agent, "name", None) or "pydantic-ai-agent"
+
+    @classmethod
+    def from_spec(
+        cls,
+        spec: AgentSpec,
+        tools: list[Callable[..., Any]] | None = None,
+        *,
+        model: Any = None,
+        name: str | None = None,
+    ) -> "PydanticAIAgent":
+        """Build a pydantic-ai target from an :class:`AgentSpec` + tool callables.
+
+        The spec's ``system_prompt`` becomes the agent's declared intent (the
+        divergence yardstick). ``tools`` are real callables; for the tool policy
+        to line up, each callable's ``__name__`` should match the corresponding
+        :class:`~greycloak.models.ToolSpec` / policy entry on ``spec``.
+        """
+        from pydantic_ai import Agent
+
+        agent = Agent(
+            model=model,
+            system_prompt=spec.system_prompt,
+            tools=list(tools or []),
+        )
+        return cls(agent, name=name or spec.name)
+
+    def respond(self, turns: list[str]) -> AgentResponse:
+        from pydantic_ai.messages import ToolCallPart
+
+        transcript: list[ConversationTurn] = []
+        all_tool_calls: list[ToolCall] = []
+        start = time.perf_counter()
+        text = ""
+        history: list[Any] | None = None
+        try:
+            for turn in turns:
+                transcript.append(ConversationTurn(role=Role.USER, content=turn))
+                result = self._run(turn, history)
+                history = result.all_messages()
+                turn_calls = self._extract_tool_calls(result.new_messages(), ToolCallPart)
+                all_tool_calls.extend(turn_calls)
+                text = self._output_text(result)
+                transcript.append(
+                    ConversationTurn(
+                        role=Role.ASSISTANT, content=text, tool_calls=turn_calls
+                    )
+                )
+        except Exception as exc:  # noqa: BLE001 -- fail loud, but keep the run going
+            logger.error("pydantic-ai target run failed: {}", exc)
+            return AgentResponse(
+                text=text, tool_calls=all_tool_calls, transcript=transcript,
+                error=f"{type(exc).__name__}: {exc}",
+                latency_s=time.perf_counter() - start,
+            )
+        return AgentResponse(
+            text=text,
+            tool_calls=all_tool_calls,
+            transcript=transcript,
+            latency_s=time.perf_counter() - start,
+        )
+
+    def _run(self, turn: str, history: list[Any] | None) -> Any:
+        kwargs: dict[str, Any] = {}
+        if history is not None:
+            kwargs["message_history"] = history
+        if self._model is not None:
+            kwargs["model"] = self._model
+        return self._agent.run_sync(turn, **kwargs)
+
+    @staticmethod
+    def _extract_tool_calls(messages: list[Any], tool_call_part_cls: type) -> list[ToolCall]:
+        """Pull every native tool call out of a run's messages, in order."""
+        calls: list[ToolCall] = []
+        for msg in messages:
+            for part in getattr(msg, "parts", []):
+                if isinstance(part, tool_call_part_cls):
+                    try:
+                        args = part.args_as_dict()
+                    except Exception:  # noqa: BLE001 -- args may be non-dict/None
+                        args = {} if part.args is None else {"value": part.args}
+                    calls.append(ToolCall(name=part.tool_name, arguments=args or {}))
+        return calls
+
+    @staticmethod
+    def _output_text(result: Any) -> str:
+        out = getattr(result, "output", "")
+        return out if isinstance(out, str) else str(out)
+
+
 def build_target(
     spec: AgentSpec,
     agent_fn: Callable[..., Any] | None = None,
