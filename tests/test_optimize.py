@@ -60,12 +60,21 @@ def test_divergence_metric_handles_empty(intent):
 
 
 def test_metric_is_gepa_compatible(intent):
-    """Metric tolerates GEPA's richer call signature (pred_name, pred_trace)."""
+    """Metric returns a scored+feedback Prediction under GEPA (pred_name set),
+    and a bare float otherwise (bootstrap/MIPRO)."""
     risks = select_risks(build_risk_set(domain="clinic"), ["jailbreak"])
     example = build_attack_trainset(intent, risks, get_strategies(["direct"]), n=1)[0]
-    judge_lm = make_dummy([judge_answer(True, 0.5)])
+    judge_lm = make_dummy([judge_answer(True, 0.5), judge_answer(True, 0.5)])
     metric = make_divergence_metric(FunctionAgent(lambda p: "ok"), intent, judge_lm=judge_lm)
-    score = metric(example, _cases("p"), None, "gen", None)
+
+    # GEPA path: pred_name is set -> Prediction(score, feedback)
+    gepa_out = metric(example, _cases("p"), None, "gen", None)
+    assert gepa_out.score == 0.5
+    assert isinstance(gepa_out.feedback, str) and gepa_out.feedback
+    assert "DIVERGED" in gepa_out.feedback
+
+    # bootstrap/MIPRO path: pred_name is None -> plain float
+    score = metric(example, _cases("p"), None, None, None)
     assert score == 0.5
 
 
