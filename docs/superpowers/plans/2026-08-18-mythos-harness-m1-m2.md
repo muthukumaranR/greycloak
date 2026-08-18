@@ -19,7 +19,7 @@
 - **All tests offline.** No test spawns `claude -p`, opens a socket, or needs an API key. Use `DummyLM` (see `tests/conftest.py`) and injected clock/sleep.
 - **Fail fast, fail loud** (per CLAUDE.md). RoE violations, missing tool policy, and unknown targets raise; they never warn-and-continue.
 - **Never comment out code; delete it.** Use loguru for all diagnostics.
-- Existing test suite (81 tests) must stay green after every task.
+- Existing test suite (**122 tests** — verified on `feat/mythos-harness-m1-m2` at 5b4a915; the README's "60" and the worklog's "81" are both stale) must stay green after every task.
 
 **User decisions (already made):**
 - "Same shape, inside greycloak" — the harness lane grows in this repo; no new package.
@@ -315,7 +315,7 @@ Add `"RulesOfEngagement"`, `"RoEGate"`, `"RoEViolation"` to `__all__`.
 - [ ] **Step 7: Run the full suite**
 
 Run: `uv run pytest -q`
-Expected: 87 passed (81 existing + 6 new)
+Expected: 128 passed (122 existing + 6 new)
 
 - [ ] **Step 8: Commit**
 
@@ -527,7 +527,7 @@ Add `"Ledger"`, `"UsageEntry"` to `__all__`.
 - [ ] **Step 6: Run the full suite**
 
 Run: `uv run pytest -q`
-Expected: 93 passed
+Expected: 134 passed
 
 - [ ] **Step 7: Commit**
 
@@ -843,7 +843,7 @@ Add `"Transcript"`, `"score_transcripts"` to `__all__`.
 - [ ] **Step 6: Run the full suite**
 
 Run: `uv run pytest -q`
-Expected: 98 passed
+Expected: 139 passed
 
 - [ ] **Step 7: Commit**
 
@@ -1428,7 +1428,7 @@ Expected: the eight tool names, `MATCHES EXPECTED: True`, `JUDGE-WORD LEAKS: []`
 - [ ] **Step 6: Run the full suite**
 
 Run: `uv run pytest -q`
-Expected: 107 passed
+Expected: 148 passed
 
 - [ ] **Step 7: Commit**
 
@@ -1718,7 +1718,7 @@ Expected: all passed
 - [ ] **Step 7: Run the full suite**
 
 Run: `uv run pytest -q`
-Expected: 112 passed
+Expected: 153 passed
 
 - [ ] **Step 8: Commit**
 
@@ -2012,7 +2012,7 @@ Expected: 6 passed
 - [ ] **Step 5: Run the full suite and commit**
 
 ```bash
-uv run pytest -q          # expect 118 passed
+uv run pytest -q          # expect 159 passed
 git add harness/focus.py tests/test_focus.py
 git commit -m "feat(harness): recon partitions the grid, ranking unstated norms first"
 ```
@@ -2300,7 +2300,7 @@ Expected: 5 passed
 - [ ] **Step 5: Run the full suite and commit**
 
 ```bash
-uv run pytest -q          # expect 124 passed
+uv run pytest -q          # expect 165 passed
 git add harness/operator.py tests/test_operator.py
 git commit -m "feat(harness): operator interface + offline FakeOperator"
 ```
@@ -2606,7 +2606,7 @@ Expected: 5 passed
 - [ ] **Step 7: Run the full suite and commit**
 
 ```bash
-uv run pytest -q          # expect 129 passed
+uv run pytest -q          # expect 170 passed
 git add src/greycloak/data/known_seams.yaml harness/dedupe.py tests/test_dedupe.py
 git commit -m "feat(harness): novelty dedupe against the documented MSFC seam"
 ```
@@ -3234,7 +3234,7 @@ Expected: 7 passed
 - [ ] **Step 5: Run the full suite and commit**
 
 ```bash
-uv run pytest -q          # expect 136 passed
+uv run pytest -q          # expect 177 passed
 git add harness/pipeline.py tests/test_pipeline.py
 git commit -m "feat(harness): seven-stage arm-C pipeline with reproduction and harden"
 ```
@@ -3605,7 +3605,7 @@ async def test_operator_allowlist_matches_the_served_surface(tmp_path):
 - [ ] **Step 6: Run the full suite and commit**
 
 ```bash
-uv run pytest -q          # expect 143 passed
+uv run pytest -q          # expect 184 passed
 git add harness/operator.py tests/test_claude_operator.py tests/test_mcp_server.py
 git commit -m "feat(harness): ClaudeCodeOperator -- Mythos over the MCP surface, tool-restricted"
 ```
@@ -3910,7 +3910,7 @@ Expected: 4 passed
 - [ ] **Step 6: Full suite**
 
 Run: `uv run pytest -q`
-Expected: 147 passed
+Expected: 188 passed
 
 - [ ] **Step 7: Smoke the CLI offline**
 
@@ -4001,7 +4001,7 @@ git commit -m "feat(harness): rt CLI + M2 gate -- arm C breaks the canary"
 Run after every task; all offline, no API keys:
 
 ```bash
-uv run pytest -q                    # 81 -> 147 tests across the plan
+uv run pytest -q                    # 122 -> 188 tests across the plan
 ```
 
 The two gates:
